@@ -1,0 +1,155 @@
+*mdlink.txt*  Convert URLs to Markdown links automatically
+
+==============================================================================
+CONTENTS                                                      *mdlink-contents*
+
+1. Introduction ............................ |mdlink-intro|
+2. Requirements ............................ |mdlink-requirements|
+3. Commands ................................ |mdlink-commands|
+4. Functions ............................... |mdlink-functions|
+5. Options ................................. |mdlink-options|
+6. Configuration ........................... |mdlink-configuration|
+7. Architecture ............................ |mdlink-architecture|
+
+==============================================================================
+1. INTRODUCTION                                                  *mdlink-intro*
+
+mdlink is a Vim/Neovim plugin that automatically fetches page titles from
+URLs and converts them to Markdown links.
+
+Features:~
+  - Automatically fetch page titles from URLs using curl
+  - Convert plain URLs to Markdown links `[title](url)`
+  - Async support (Vim 8+ / Neovim) - no blocking during network requests
+  - Robust URL detection with query parameters and punctuation handling
+  - Secure curl execution with shell injection protection
+  - HTML entity decoding in titles (including numeric references)
+  - Smart title escaping - brackets and backslashes properly escaped
+  - Buffer change detection - prevents accidental insertions
+  - Configurable timeouts - 5s connect, 10s max (prevents hanging)
+  - Markdown-aware URL extraction
+
+==============================================================================
+2. REQUIREMENTS                                          *mdlink-requirements*
+
+- Vim 8.0+ or Neovim 0.5+
+- curl command (for fetching page titles)
+
+Optional:~
+  - Async job support (Vim 8+ with job feature or Neovim) for non-blocking
+    network requests
+
+==============================================================================
+3. COMMANDS                                                  *mdlink-commands*
+
+:MdLinkInput                                                     *:MdLinkInput*
+    Prompt for a URL, fetch its page title, and insert a Markdown link at
+    the cursor position.
+
+    Example:~
+        :MdLinkInput
+        Link > https://example.com
+        " Inserts: [Example Domain](https://example.com)
+
+:MdLinkReplace                                                 *:MdLinkReplace*
+    Extract the URL at the cursor position, fetch its page title, and
+    replace the URL with a Markdown link.
+
+    Example:~
+        " Cursor on: https://example.com
+        :MdLinkReplace
+        " Result: [Example Domain](https://example.com)
+
+==============================================================================
+4. FUNCTIONS                                                *mdlink-functions*
+
+mdlink#input()                                                  *mdlink#input()*
+    Public API function for inserting a Markdown link from user input.
+    Equivalent to |:MdLinkInput| command.
+
+    Return:~
+        v:null on error, no return value on success
+
+mdlink#replace()                                              *mdlink#replace()*
+    Public API function for replacing the URL at cursor with a Markdown link.
+    Equivalent to |:MdLinkReplace| command.
+
+    Return:~
+        v:null on error, no return value on success
+
+==============================================================================
+5. OPTIONS                                                    *mdlink-options*
+
+                                                               *g:mdlink_async*
+g:mdlink_async
+    Enable or disable asynchronous mode for HTTP requests.
+
+    Default:~
+        Auto-detect based on Vim/Neovim capabilities
+        `has('job') || has('nvim')`
+
+    Values:~
+        1 - Force asynchronous mode (requires job support)
+        0 - Force synchronous mode (may block Vim during network requests)
+
+    Example:~
+>
+        " Force synchronous mode
+        let g:mdlink_async = 0
+
+        " Force asynchronous mode
+        let g:mdlink_async = 1
+<
+
+==============================================================================
+6. CONFIGURATION                                        *mdlink-configuration*
+
+Key Mappings (Example)~
+
+Add to `~/.vim/ftplugin/markdown.vim` or `~/.config/nvim/ftplugin/markdown.vim`:
+>
+    nnoremap <buffer> mi :MdLinkInput<CR>
+    nnoremap <buffer> ml :MdLinkReplace<CR>
+<
+
+Testing Configuration~
+
+For testing with stub injection (see |mdlink-architecture|):
+>
+    " Mock HTTP fetcher for testing
+    function! MyMockFetcher(url, opts) abort
+      return '<html><head><title>Mock Title</title></head></html>'
+    endfunction
+    let g:MdlinkHttpFetcher = function('MyMockFetcher')
+<
+
+==============================================================================
+7. ARCHITECTURE                                          *mdlink-architecture*
+
+mdlink follows the vimplugin-cookbook architecture:
+
+Layer Structure:~
+    plugin/mdlink.vim          - Entry point (commands, settings)
+    autoload/mdlink.vim        - Public API
+    autoload/mdlink/command.vim - Command implementations
+    autoload/mdlink/core.vim   - Pure logic (URL extraction, parsing, etc.)
+    autoload/mdlink/compat.vim - Vim/Neovim compatibility (job/channel)
+    autoload/mdlink/deps/http.vim - External dependency (curl)
+
+Dependency Isolation:~
+    - compat layer: Handles Vim/Neovim differences (job/channel API)
+    - deps layer: Isolates external dependencies (curl command)
+    - Stub injection: `g:MdlinkHttpFetcher` allows testing without curl
+
+Async Support:~
+    - Vim 8+: Uses |job_start()| for non-blocking HTTP requests
+    - Neovim: Uses |jobstart()| for non-blocking HTTP requests
+    - Fallback: Synchronous |system()| if async not available
+
+Security:~
+    - List-form |system()| prevents shell injection
+    - Timeouts prevent hanging (5s connect, 10s max)
+    - curl errors are handled gracefully
+
+==============================================================================
+vim:tw=78:ts=8:ft=help:norl:
